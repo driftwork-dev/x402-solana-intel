@@ -411,7 +411,8 @@ function buildHtmlLanding(baseUrl) {
 <h1>DriftWork x402 Crypto, Solana & Web Intel API</h1>
 <p><span class="badge">x402 v2</span><span class="badge">Base USDC</span><span class="badge">Solana USDC</span><span class="badge">CoinGecko Analyst Pro</span></p>
 <p>Permissionless pay-per-request HTTP API for AI agents, trading bots, and developers. No API keys, no subscriptions — pay per call via <code>PAYMENT-SIGNATURE</code> (or <code>X-PAYMENT</code>).</p>
-<div class="card"><b>Discovery & Machine Specs:</b> <a href="/openapi.json">/openapi.json</a> &bull; <a href="/.well-known/x402">/.well-known/x402</a> &bull; <a href="/.well-known/agent-card.json">/.well-known/agent-card.json</a><br>
+<div class="card"><b>MCP Directory &amp; Inspector:</b> <a href="https://glama.ai/mcp/connectors/io.github.driftwork-dev/x402-solana-intel">Glama MCP Connector (<code>https://driftwork-x402.escapism-multiply.workers.dev/mcp</code>)</a> &bull; <a href="https://www.x402scan.com/server/4bbd61de-f349-4396-af4d-e3762dee4181">x402scan</a><br>
+<b>Discovery & Machine Specs:</b> <a href="/openapi.json">/openapi.json</a> &bull; <a href="/.well-known/x402">/.well-known/x402</a> &bull; <a href="/.well-known/agent-card.json">/.well-known/agent-card.json</a><br>
 <b>Telegram Ecosystem:</b> <a href="https://t.me/DriftGuardRadarBot">@DriftGuardRadarBot</a> &bull; <a href="https://t.me/ChannelLeadRadarBot">@ChannelLeadRadarBot</a> &bull; <a href="https://driftwork-dev.github.io/driftguard-radar/">DriftGuard Web App</a></div>
 <div class="card">
   <h3>Option 1: Pay-per-call via x402 (Base &amp; Solana USDC)</h3>

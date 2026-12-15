@@ -39,3 +39,9 @@ Pay-per-call **x402 v1/v2** API (Base & Solana USDC) and **MCP Server** powered 
 ```
 
 Or get a prepaid API key ($5 USDC = 2,000 calls, $19 USDC = 15,000 calls) instantly on Base or Solana at https://driftwork-x402.escapism-multiply.workers.dev.
+
+## Glama MCP Connector
+
+[![DriftWork Crypto Intel MCP connector](https://glama.ai/mcp/connectors/io.github.driftwork-dev/x402-solana-intel/badges/score.svg)](https://glama.ai/mcp/connectors/io.github.driftwork-dev/x402-solana-intel)
+
+Remote Streamable HTTP endpoint: `https://driftwork-x402.escapism-multiply.workers.dev/mcp`
