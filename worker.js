@@ -133,6 +133,46 @@ const ROUTES = {
     priceUsd: 0.0015,
     queryParams: { query: "x402", limit: "15" },
     exampleOutput: { query: "x402", count: 15, hits: [{ id: "123", title: "...", points: 42 }] }
+  },
+  "/api/v1/web/search": {
+    name: "Live Web Search JSON API",
+    description: "Real-time web search returning ranked titles, URLs, and snippets as clean structured JSON for AI agents.",
+    category: "tools/search",
+    tags: ["search", "web-search", "research", "ai-agents", "x402"],
+    amountAtomic: "2000",
+    priceUsd: 0.002,
+    queryParams: { query: "solana x402 api", limit: "10" },
+    exampleOutput: { query: "solana x402 api", count: 10, results: [{ title: "...", url: "https://...", snippet: "..." }] }
+  },
+  "/api/v1/web/markdown": {
+    name: "URL to Clean Markdown + Prompt Injection Check",
+    description: "Fetch any HTTPS webpage and convert it into clean LLM-ready markdown with metadata and prompt-injection risk scan.",
+    category: "tools/search",
+    tags: ["markdown", "scraper", "prompt-injection", "ai-agents", "x402"],
+    amountAtomic: "2000",
+    priceUsd: 0.002,
+    queryParams: { url: "https://driftwork-x402.escapism-multiply.workers.dev/" },
+    exampleOutput: { url: "https://...", title: "...", markdown: "# ...", injection_warnings: [] }
+  },
+  "/api/v1/domain/intel": {
+    name: "Domain DNS, RDAP & Tech Stack Intel",
+    description: "Inspect any domain: live DNS A/AAAA/MX/TXT records via Cloudflare DoH, RDAP registration & registrar, and detected web tech stack.",
+    category: "data",
+    tags: ["dns", "rdap", "whois", "domain", "tech-stack", "x402"],
+    amountAtomic: "2000",
+    priceUsd: 0.002,
+    queryParams: { domain: "solana.com" },
+    exampleOutput: { domain: "solana.com", dns: { a: ["..."], mx: ["..."] }, registrar: "...", created_at: "..." }
+  },
+  "/api/v1/youtube/transcript": {
+    name: "YouTube Video Metadata & Transcript Extractor",
+    description: "Fetch YouTube video title, author, channel, and full timed captions/transcript text as clean JSON.",
+    category: "tools/search",
+    tags: ["youtube", "transcript", "captions", "video", "ai-agents", "x402"],
+    amountAtomic: "3000",
+    priceUsd: 0.003,
+    queryParams: { url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" },
+    exampleOutput: { video_id: "dQw4w9WgXcQ", title: "...", transcript_text: "..." }
   }
 };
 
@@ -774,6 +814,116 @@ async function handleActivate(request, env) {
 }
 
 
+
+async function handleWebSearch(url) {
+  const query = (url.searchParams.get("query") || url.searchParams.get("q") || "").trim();
+  if (!query) throw new Error("Missing query parameter");
+  const limit = Math.min(15, Math.max(1, Number(url.searchParams.get("limit") || 10)));
+  const resp = await fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`, {
+    headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" }
+  });
+  if (!resp.ok) throw new Error(`Search upstream HTTP ${resp.status}`);
+  const html = await resp.text();
+  const blocks = [...html.matchAll(/<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?(?:<a[^>]+class="result__snippet"[^>]*>([\s\S]*?)<\/a>)?/gi)];
+  const results = [];
+  for (const m of blocks) {
+    let href = m[1].replace(/&amp;/g, "&");
+    const uddg = href.match(/[?&]uddg=([^&]+)/);
+    if (uddg) href = decodeURIComponent(uddg[1]);
+    if (href.startsWith("//")) href = "https:" + href;
+    const title = m[2].replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
+    const snippet = (m[3] || "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
+    if (title && href.startsWith("http")) results.push({ title, url: href, snippet });
+    if (results.length >= limit) break;
+  }
+  return { query, count: results.length, results, timestamp: new Date().toISOString() };
+}
+
+async function handleWebMarkdown(url) {
+  const ext = await handleWebExtract(url);
+  const rawResp = await fetch(ext.url, { headers: { "User-Agent": "DriftWork-Markdown/1.0" } });
+  const rawHtml = (await rawResp.text()).slice(0, 250000);
+  const md = rawHtml
+    .replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, "")
+    .replace(/<h1[^>]*>([\s\S]*?)<\/h1>/gi, "\n# $1\n")
+    .replace(/<h2[^>]*>([\s\S]*?)<\/h2>/gi, "\n## $1\n")
+    .replace(/<h3[^>]*>([\s\S]*?)<\/h3>/gi, "\n### $1\n")
+    .replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, "\n- $1")
+    .replace(/<a[^>]+href=["'](https?:\/\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, "[$2]($1)")
+    .replace(/<(p|div|br|tr)[^>]*>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
+    .replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, 14000);
+  const injPatterns = [
+    /ignore\s+(all\s+)?previous\s+instructions/i,
+    /system\s+prompt\s*:/i,
+    /you\s+are\s+now\s+in\s+developer\s+mode/i,
+    /disregard\s+all\s+prior/i
+  ];
+  const warnings = injPatterns.filter(rx => rx.test(md)).map(rx => rx.source);
+  return { url: ext.url, title: ext.title, description: ext.description, markdown: md, injection_risk: warnings.length > 0, injection_warnings: warnings, timestamp: new Date().toISOString() };
+}
+
+async function handleDomainIntel(url) {
+  const domain = (url.searchParams.get("domain") || "").trim().toLowerCase().replace(/^https?:\/\//, "").split("/")[0];
+  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain)) throw new Error("Invalid domain name");
+  const doh = async (type) => {
+    const r = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(domain)}&type=${type}`, { headers: { "Accept": "application/dns-json" } });
+    const j = await r.json().catch(() => ({}));
+    return (j.Answer || []).map(a => a.data);
+  };
+  const [aRec, mxRec, txtRec, rdapRes, httpRes] = await Promise.allSettled([
+    doh("A"), doh("MX"), doh("TXT"),
+    fetchJson(`https://rdap.org/domain/${encodeURIComponent(domain)}`),
+    fetch(`https://${domain}/`, { headers: { "User-Agent": "DriftWork-DomainIntel/1.0" }, redirect: "follow" })
+  ]);
+  const rdap = rdapRes.status === "fulfilled" ? rdapRes.value : null;
+  const events = Array.isArray(rdap?.events) ? rdap.events : [];
+  const created = events.find(e => e.eventAction === "registration")?.eventDate || null;
+  const expires = events.find(e => e.eventAction === "expiration")?.eventDate || null;
+  let serverHdr = null, tech = [];
+  if (httpRes.status === "fulfilled") {
+    serverHdr = httpRes.value.headers.get("server");
+    const html = (await httpRes.value.text().catch(() => "")).slice(0, 80000);
+    if (/next\/static|__NEXT_DATA__/i.test(html)) tech.push("Next.js");
+    if (/wp-content|wp-includes/i.test(html)) tech.push("WordPress");
+    if (/cdn\.shopify\.com/i.test(html)) tech.push("Shopify");
+    if (/cloudflare/i.test(serverHdr || "")) tech.push("Cloudflare");
+    if (/vercel/i.test(httpRes.value.headers.get("x-vercel-id") || serverHdr || "")) tech.push("Vercel");
+  }
+  return {
+    domain,
+    dns: { a: aRec.status === "fulfilled" ? aRec.value : [], mx: mxRec.status === "fulfilled" ? mxRec.value : [], txt: txtRec.status === "fulfilled" ? txtRec.value : [] },
+    rdap: { status: rdap?.status || [], created_at: created, expires_at: expires },
+    http: { server: serverHdr, detected_tech: tech },
+    timestamp: new Date().toISOString()
+  };
+}
+
+async function handleYoutubeTranscript(url) {
+  const input = (url.searchParams.get("url") || url.searchParams.get("videoId") || "").trim();
+  const idMatch = input.match(/(?:v=|youtu\.be\/|shorts\/)([A-Za-z0-9_-]{11})/) || (input.match(/^[A-Za-z0-9_-]{11}$/) ? [null, input] : null);
+  if (!idMatch) throw new Error("Invalid YouTube URL or 11-char videoId");
+  const vid = idMatch[1];
+  const watchResp = await fetch(`https://www.youtube.com/watch?v=${vid}`, { headers: { "User-Agent": "Mozilla/5.0", "Accept-Language": "en-US,en;q=0.9" } });
+  if (!watchResp.ok) throw new Error(`YouTube HTTP ${watchResp.status}`);
+  const html = await watchResp.text();
+  const title = html.match(/<title>([\s\S]*?)<\/title>/i)?.[1]?.replace(/ - YouTube$/, "").trim() || null;
+  const tracksMatch = html.match(/"captionTracks":(\[[\s\S]*?\])/);
+  let transcript = "";
+  let language = null;
+  if (tracksMatch) {
+    const tracks = JSON.parse(tracksMatch[1]);
+    const track = tracks.find(t => (t.languageCode || "").startsWith("en")) || tracks[0];
+    if (track?.baseUrl) {
+      language = track.languageCode || null;
+      const xml = await (await fetch(track.baseUrl)).text();
+      transcript = [...xml.matchAll(/<text[^>]*>([\s\S]*?)<\/text>/g)].map(m => m[1].replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim()).join(" ");
+    }
+  }
+  return { video_id: vid, title, language, has_captions: Boolean(transcript), transcript_text: transcript.slice(0, 20000), timestamp: new Date().toISOString() };
+}
+
 const MCP_TOOLS = [
   { name: "solana_token_risk", path: "/api/v1/solana/token-risk", description: "Audit a Solana SPL token (CoinGecko Pro liquidity/FDV, RugCheck mint/freeze authority, top-10 holder %, 0-100 risk score).", inputSchema: { type: "object", properties: { mint: { type: "string", description: "Solana SPL mint address" } }, required: ["mint"] } },
   { name: "solana_trending_pools", path: "/api/v1/solana/trending", description: "Fetch live trending Solana DEX pools from CoinGecko Analyst Pro.", inputSchema: { type: "object", properties: { limit: { type: "string", description: "Max pools (1-20)" } } } },
@@ -786,7 +936,11 @@ const MCP_TOOLS = [
   { name: "hn_search", path: "/api/v1/hn/search", description: "Search recent Hacker News stories and threads.", inputSchema: { type: "object", properties: { query: { type: "string" }, limit: { type: "string" } }, required: ["query"] } },
   { name: "web_extract", path: "/api/v1/web/extract", description: "Extract clean readable text, metadata, and links from any HTTPS URL.", inputSchema: { type: "object", properties: { url: { type: "string" } }, required: ["url"] } },
   { name: "github_repo_intel", path: "/api/v1/github/repo-intel", description: "Get stars, forks, open issues, latest release, and activity for a GitHub repo.", inputSchema: { type: "object", properties: { repo: { type: "string", description: "owner/repo" } }, required: ["repo"] } },
-  { name: "web3_leads", path: "/api/v1/leads/web3", description: "Fetch live open Web3 bounties and crypto developer opportunities.", inputSchema: { type: "object", properties: { limit: { type: "string" } } } }
+  { name: "web3_leads", path: "/api/v1/leads/web3", description: "Fetch live open Web3 bounties and crypto developer opportunities.", inputSchema: { type: "object", properties: { limit: { type: "string" } } } },
+  { name: "web_search", path: "/api/v1/web/search", description: "Search the live web and get ranked JSON results (titles, URLs, snippets).", inputSchema: { type: "object", properties: { query: { type: "string" }, limit: { type: "string" } }, required: ["query"] } },
+  { name: "web_markdown", path: "/api/v1/web/markdown", description: "Convert any HTTPS URL to clean markdown with prompt-injection scan.", inputSchema: { type: "object", properties: { url: { type: "string" } }, required: ["url"] } },
+  { name: "domain_intel", path: "/api/v1/domain/intel", description: "Inspect DNS records, RDAP registration dates, and detected tech stack for a domain.", inputSchema: { type: "object", properties: { domain: { type: "string" } }, required: ["domain"] } },
+  { name: "youtube_transcript", path: "/api/v1/youtube/transcript", description: "Extract title and full captions/transcript from a YouTube video.", inputSchema: { type: "object", properties: { url: { type: "string" } }, required: ["url"] } }
 ];
 
 async function dispatchPaidEndpoint(path, targetUrl, env) {
@@ -802,6 +956,10 @@ async function dispatchPaidEndpoint(path, targetUrl, env) {
   if (path === "/api/v1/telegram/channel") return handleTelegramChannel(targetUrl);
   if (path === "/api/v1/crypto/ohlcv") return handleCryptoOhlcv(targetUrl, env);
   if (path === "/api/v1/hn/search") return handleHnSearch(targetUrl);
+  if (path === "/api/v1/web/search") return handleWebSearch(targetUrl);
+  if (path === "/api/v1/web/markdown") return handleWebMarkdown(targetUrl);
+  if (path === "/api/v1/domain/intel") return handleDomainIntel(targetUrl);
+  if (path === "/api/v1/youtube/transcript") return handleYoutubeTranscript(targetUrl);
   throw new Error("Unknown endpoint");
 }
 
@@ -949,19 +1107,16 @@ export default {
     }
 
     try {
-      let data;
-      if (path === "/api/v1/solana/token-risk") data = await handleSolanaTokenRisk(url, env);
-      else if (path === "/api/v1/solana/trending") data = await handleSolanaPools(url, env, "trending");
-      else if (path === "/api/v1/solana/new-pools") data = await handleSolanaPools(url, env, "new");
-      else if (path === "/api/v1/solana/wallet-audit") data = await handleWalletAudit(url, env);
-      else if (path === "/api/v1/crypto/price") data = await handleCryptoPrice(url, env);
-      else if (path === "/api/v1/leads/web3") data = await handleWeb3Leads(url);
-      else if (path === "/api/v1/evm/token-risk") data = await handleEvmTokenRisk(url);
-      else if (path === "/api/v1/web/extract") data = await handleWebExtract(url);
-      else if (path === "/api/v1/github/repo-intel") data = await handleGithubRepoIntel(url);
-      else if (path === "/api/v1/telegram/channel") data = await handleTelegramChannel(url);
-      else if (path === "/api/v1/crypto/ohlcv") data = await handleCryptoOhlcv(url, env);
-      else if (path === "/api/v1/hn/search") data = await handleHnSearch(url);
+      const effUrl = new URL(url.toString());
+      if (request.method === "POST") {
+        const body = await request.json().catch(() => null);
+        if (body && typeof body === "object") {
+          for (const [k, v] of Object.entries(body)) {
+            if (v !== undefined && v !== null && !effUrl.searchParams.has(k)) effUrl.searchParams.set(k, String(v));
+          }
+        }
+      }
+      const data = await dispatchPaidEndpoint(path, effUrl, env);
 
       if (settled) {
         const receiptB64 = b64EncodeJson(settled.settlement);
