@@ -1,22 +1,41 @@
-# DriftWork x402 Solana & Crypto Intelligence API
+# DriftWork x402 & MCP Crypto Intelligence Gateway
 
-Live **x402 v2** pay-per-call API accepting **USDC on Base (`eip155:8453`)** and **Solana (`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`)** via [PayAI Facilitator](https://facilitator.payai.network), powered by CoinGecko Analyst Pro, RugCheck, and Solana RPC.
+**Live Endpoint:** https://driftwork-x402.escapism-multiply.workers.dev  
+**x402scan Listing:** https://www.x402scan.com/server/4bbd61de-f349-4396-af4d-e3762dee4181
 
-- **Base URL:** `https://driftwork-x402.escapism-multiply.workers.dev`
-- **Discovery Manifest:** `https://driftwork-x402.escapism-multiply.workers.dev/.well-known/x402`
-- **OpenAPI 3.1 Spec:** `https://driftwork-x402.escapism-multiply.workers.dev/openapi.json`
+Pay-per-call **x402 v1/v2** API (Base & Solana USDC) and **MCP Server** powered by **CoinGecko Analyst Pro**, **RugCheck**, **GoPlus**, and **Solana RPC**.
 
-## Endpoints
+## 12 Live Tools / Endpoints
 
-| Endpoint | Price | Description |
-|---|---|---|
-| `GET /api/v1/solana/token-risk?mint=<MINT>` | `$0.01 USDC` | CoinGecko Pro FDV/liquidity/volume + RugCheck mint/freeze authority audit + 0–100 risk score |
-| `GET /api/v1/solana/trending?limit=10` | `$0.005 USDC` | CoinGecko Pro live Solana trending DEX pools |
-| `GET /api/v1/solana/new-pools?limit=10` | `$0.005 USDC` | Freshly launched Solana DEX pools & liquidity depth |
-| `GET /api/v1/solana/wallet-audit?address=<ADDR>` | `$0.01 USDC` | SOL + SPL + Token-2022 balances & USD valuation |
-| `GET /api/v1/crypto/price?ids=bitcoin,ethereum,solana` | `$0.001 USDC` | CoinGecko Pro spot prices, market cap, 24h volume & change |
-| `GET /api/v1/leads/web3?limit=15` | `$0.005 USDC` | Open paid Web3 bounties & crypto gigs feed |
+| Endpoint | MCP Tool | Price | Description |
+|---|---|---|---|
+| `/api/v1/solana/token-risk` | `solana_token_risk` | $0.01 | Solana SPL token risk audit (CoinGecko Pro + RugCheck + DexScreener) |
+| `/api/v1/solana/trending` | `solana_trending_pools` | $0.005 | Top trending Solana DEX pools (CoinGecko Pro) |
+| `/api/v1/solana/new-pools` | `solana_new_pools` | $0.005 | Newly launched Solana DEX pools (CoinGecko Pro) |
+| `/api/v1/solana/wallet-audit` | `solana_wallet_audit` | $0.01 | Solana wallet SOL + SPL + Token-2022 holdings audit |
+| `/api/v1/evm/token-risk` | `evm_token_risk` | $0.01 | EVM token honeypot & tax check (Base/ETH/BSC/ARB/Polygon) |
+| `/api/v1/crypto/price` | `crypto_price` | $0.003 | Multi-token USD prices, market cap, 24h volume & change |
+| `/api/v1/crypto/ohlcv` | `crypto_ohlcv` | $0.005 | DEX pool OHLCV candles (minute/hour/day) |
+| `/api/v1/telegram/channel` | `telegram_channel_read` | $0.005 | Public Telegram channel JSON feed (`t.me/s/<handle>`) |
+| `/api/v1/hn/search` | `hn_search` | $0.003 | Hacker News live search & threads |
+| `/api/v1/web/extract` | `web_extract` | $0.005 | Clean text, title, metadata & links from HTTPS URLs |
+| `/api/v1/github/repo-intel` | `github_repo_intel` | $0.005 | GitHub repository stars, issues, releases & activity |
+| `/api/v1/leads/web3` | `web3_leads` | $0.005 | Live open Web3 bounties & developer opportunities |
 
-## Also Available in Telegram
-- **[@DriftGuardRadarBot](https://t.me/DriftGuardRadarBot)** — Free Solana token risk scanner & PRO real-time price/liquidity alerts
-- **[@ChannelLeadRadarBot](https://t.me/ChannelLeadRadarBot)** — Real-time Telegram/HN/GitHub/RSS keyword lead alerts
+## Use in Claude Desktop / Cursor / Windsurf (MCP)
+
+```json
+{
+  "mcpServers": {
+    "driftwork-crypto": {
+      "command": "npx",
+      "args": ["-y", "github:driftwork-dev/x402-solana-intel"],
+      "env": {
+        "DRIFTWORK_API_KEY": "dw_your_key_from_checkout"
+      }
+    }
+  }
+}
+```
+
+Or get a prepaid API key ($5 USDC = 2,000 calls, $19 USDC = 15,000 calls) instantly on Base or Solana at https://driftwork-x402.escapism-multiply.workers.dev.

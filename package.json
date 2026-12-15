@@ -1,0 +1,15 @@
+{
+  "name": "driftwork-crypto-mcp",
+  "version": "1.2.0",
+  "description": "MCP server & x402 client for DriftWork CoinGecko Pro, Solana/EVM token risk, DEX OHLCV, wallet audit, and Telegram/HN intel.",
+  "type": "module",
+  "bin": {
+    "driftwork-crypto-mcp": "./bin/mcp.js"
+  },
+  "files": ["bin/", "worker.js", "README.md"],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/driftwork-dev/x402-solana-intel.git"
+  }
+}
