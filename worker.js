@@ -702,6 +702,96 @@ async function handleActivate(request, env) {
   return jsonResp({ ok: true, apiKey, credits, tier: credits >= 15000 ? "pro_15k" : "starter_2k", header: `Authorization: Bearer ${apiKey}` });
 }
 
+
+const MCP_TOOLS = [
+  { name: "solana_token_risk", path: "/api/v1/solana/token-risk", description: "Audit a Solana SPL token (CoinGecko Pro liquidity/FDV, RugCheck mint/freeze authority, top-10 holder %, 0-100 risk score).", inputSchema: { type: "object", properties: { mint: { type: "string", description: "Solana SPL mint address" } }, required: ["mint"] } },
+  { name: "solana_trending_pools", path: "/api/v1/solana/trending", description: "Fetch live trending Solana DEX pools from CoinGecko Analyst Pro.", inputSchema: { type: "object", properties: { limit: { type: "string", description: "Max pools (1-20)" } } } },
+  { name: "solana_new_pools", path: "/api/v1/solana/new-pools", description: "Fetch newly created Solana DEX pools from CoinGecko Analyst Pro.", inputSchema: { type: "object", properties: { limit: { type: "string", description: "Max pools (1-20)" } } } },
+  { name: "solana_wallet_audit", path: "/api/v1/solana/wallet-audit", description: "Audit any Solana wallet: SOL balance, USD value, SPL & Token-2022 token holdings.", inputSchema: { type: "object", properties: { address: { type: "string", description: "Solana wallet address" } }, required: ["address"] } },
+  { name: "evm_token_risk", path: "/api/v1/evm/token-risk", description: "Check EVM token honeypot/tax/mintable/proxy risk via GoPlus & DexScreener.", inputSchema: { type: "object", properties: { address: { type: "string" }, chain: { type: "string", description: "base|ethereum|bsc|arbitrum|polygon" } }, required: ["address"] } },
+  { name: "crypto_price", path: "/api/v1/crypto/price", description: "Get live USD price, market cap, 24h volume & change via CoinGecko Analyst Pro.", inputSchema: { type: "object", properties: { ids: { type: "string", description: "Comma-separated CoinGecko IDs, e.g. solana,bitcoin,ethereum" } }, required: ["ids"] } },
+  { name: "crypto_ohlcv", path: "/api/v1/crypto/ohlcv", description: "Fetch DEX pool OHLCV candles via CoinGecko Analyst Pro.", inputSchema: { type: "object", properties: { network: { type: "string" }, pool: { type: "string" }, timeframe: { type: "string" }, limit: { type: "string" } }, required: ["pool"] } },
+  { name: "telegram_channel_read", path: "/api/v1/telegram/channel", description: "Read recent messages and links from any public Telegram channel (t.me/s/<handle>).", inputSchema: { type: "object", properties: { channel: { type: "string" }, limit: { type: "string" } }, required: ["channel"] } },
+  { name: "hn_search", path: "/api/v1/hn/search", description: "Search recent Hacker News stories and threads.", inputSchema: { type: "object", properties: { query: { type: "string" }, limit: { type: "string" } }, required: ["query"] } },
+  { name: "web_extract", path: "/api/v1/web/extract", description: "Extract clean readable text, metadata, and links from any HTTPS URL.", inputSchema: { type: "object", properties: { url: { type: "string" } }, required: ["url"] } },
+  { name: "github_repo_intel", path: "/api/v1/github/repo-intel", description: "Get stars, forks, open issues, latest release, and activity for a GitHub repo.", inputSchema: { type: "object", properties: { repo: { type: "string", description: "owner/repo" } }, required: ["repo"] } },
+  { name: "web3_leads", path: "/api/v1/leads/web3", description: "Fetch live open Web3 bounties and crypto developer opportunities.", inputSchema: { type: "object", properties: { limit: { type: "string" } } } }
+];
+
+async function dispatchPaidEndpoint(path, targetUrl, env) {
+  if (path === "/api/v1/solana/token-risk") return handleSolanaTokenRisk(targetUrl, env);
+  if (path === "/api/v1/solana/trending") return handleSolanaPools(targetUrl, env, "trending");
+  if (path === "/api/v1/solana/new-pools") return handleSolanaPools(targetUrl, env, "new");
+  if (path === "/api/v1/solana/wallet-audit") return handleWalletAudit(targetUrl, env);
+  if (path === "/api/v1/crypto/price") return handleCryptoPrice(targetUrl, env);
+  if (path === "/api/v1/leads/web3") return handleWeb3Leads(targetUrl);
+  if (path === "/api/v1/evm/token-risk") return handleEvmTokenRisk(targetUrl);
+  if (path === "/api/v1/web/extract") return handleWebExtract(targetUrl);
+  if (path === "/api/v1/github/repo-intel") return handleGithubRepoIntel(targetUrl);
+  if (path === "/api/v1/telegram/channel") return handleTelegramChannel(targetUrl);
+  if (path === "/api/v1/crypto/ohlcv") return handleCryptoOhlcv(targetUrl, env);
+  if (path === "/api/v1/hn/search") return handleHnSearch(targetUrl);
+  throw new Error("Unknown endpoint");
+}
+
+async function handleMcp(request, env, baseUrl) {
+  if (request.method === "GET") {
+    return jsonResp({ name: "driftwork-crypto-mcp", protocolVersion: "2024-11-05", transport: "streamable-http", endpoint: `${baseUrl}/mcp`, tools: MCP_TOOLS.length });
+  }
+  if (request.method !== "POST") return jsonResp({ error: "Method not allowed" }, 405);
+  let msg;
+  try { msg = await request.json(); } catch { return jsonResp({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, 400); }
+  const { id, method, params } = msg;
+  if (method === "notifications/initialized" || id === undefined) return new Response(null, { status: 202, headers: CORS_HEADERS });
+  if (method === "initialize") {
+    return jsonResp({ jsonrpc: "2.0", id, result: { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "driftwork-crypto-mcp", version: "1.2.0" } } });
+  }
+  if (method === "tools/list") {
+    return jsonResp({ jsonrpc: "2.0", id, result: { tools: MCP_TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) } });
+  }
+  if (method === "tools/call") {
+    const tool = MCP_TOOLS.find(t => t.name === params?.name);
+    if (!tool) return jsonResp({ jsonrpc: "2.0", id, error: { code: -32602, message: `Unknown tool: ${params?.name}` } });
+    const authHeader = request.headers.get("Authorization") || "";
+    const paymentSig = request.headers.get("PAYMENT-SIGNATURE") || request.headers.get("X-PAYMENT");
+    let settled = null;
+    if (authHeader.startsWith("Bearer dw_") && env.API_KEYS) {
+      const apiKey = authHeader.slice(7).trim();
+      const rawRec = await env.API_KEYS.get(`key:${apiKey}`);
+      if (!rawRec) return jsonResp({ jsonrpc: "2.0", id, result: { isError: true, content: [{ type: "text", text: "Invalid DRIFTWORK_API_KEY" }] } });
+      const rec = JSON.parse(rawRec);
+      if ((rec.credits || 0) <= 0) return jsonResp({ jsonrpc: "2.0", id, result: { isError: true, content: [{ type: "text", text: `Credits exhausted. Top up at ${baseUrl}/` }] } });
+      rec.credits -= 1;
+      await env.API_KEYS.put(`key:${apiKey}`, JSON.stringify(rec));
+    } else if (paymentSig) {
+      const route = ROUTES[tool.path];
+      const { accepts, v1Accepts } = buildRequirements(tool.path, baseUrl, route);
+      settled = await verifyAndSettle(paymentSig, accepts, v1Accepts);
+      if (!settled.ok) return jsonResp({ jsonrpc: "2.0", id, result: { isError: true, content: [{ type: "text", text: `Payment failed: ${settled.reason}` }] } });
+    } else {
+      const route = ROUTES[tool.path];
+      return jsonResp({
+        jsonrpc: "2.0",
+        id,
+        result: {
+          isError: true,
+          content: [{ type: "text", text: `Payment required ($${route.priceUsd} USDC via x402 PAYMENT-SIGNATURE on Base/Solana, or get an instant $5 USDC API key for 2,000 calls at ${baseUrl}/).` }]
+        }
+      });
+    }
+    try {
+      const qs = new URLSearchParams(Object.entries(params?.arguments || {}).filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => [k, String(v)])).toString();
+      const targetUrl = new URL(`${baseUrl}${tool.path}${qs ? `?${qs}` : ""}`);
+      const data = await dispatchPaidEndpoint(tool.path, targetUrl, env);
+      const extra = settled ? { "PAYMENT-RESPONSE": b64EncodeJson(settled.settlement) } : {};
+      return jsonResp({ jsonrpc: "2.0", id, result: { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] } }, 200, extra);
+    } catch (e) {
+      return jsonResp({ jsonrpc: "2.0", id, result: { isError: true, content: [{ type: "text", text: e.message || "Tool execution failed" }] } });
+    }
+  }
+  return jsonResp({ jsonrpc: "2.0", id, error: { code: -32601, message: `Method not found: ${method}` } });
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -728,6 +818,7 @@ export default {
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0b0f17"/><path d="M16 44L28 20l10 14 10-18" stroke="#58a6ff" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
       return new Response(svg, { status: 200, headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400", ...CORS_HEADERS } });
     }
+    if (path === "/mcp") return handleMcp(request, env, baseUrl);
     if (path === "/api/v1/activate" && request.method === "POST") return handleActivate(request, env);
     if (path === "/health") return jsonResp({ ok: true, pro_coingecko: Boolean(env.COINGECKO_PRO_KEY), endpoints: Object.keys(ROUTES).length });
     if (path === "/openapi.json") return jsonResp(buildOpenApi(baseUrl));
