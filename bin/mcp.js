@@ -15,6 +15,10 @@ const TOOLS = [
   { name: "telegram_channel_read", path: "/api/v1/telegram/channel", description: "Read recent messages and links from any public Telegram channel (t.me/s/<handle>).", inputSchema: { type: "object", properties: { channel: { type: "string" }, limit: { type: "string" } }, required: ["channel"] } },
   { name: "hn_search", path: "/api/v1/hn/search", description: "Search recent Hacker News stories and threads.", inputSchema: { type: "object", properties: { query: { type: "string" }, limit: { type: "string" } }, required: ["query"] } },
   { name: "web_extract", path: "/api/v1/web/extract", description: "Extract clean readable text, metadata, and links from any HTTPS URL.", inputSchema: { type: "object", properties: { url: { type: "string" } }, required: ["url"] } },
+  { name: "web_search", path: "/api/v1/web/search", description: "Search the live web and get ranked JSON results (titles, URLs, snippets).", inputSchema: { type: "object", properties: { query: { type: "string" }, limit: { type: "string" } }, required: ["query"] } },
+  { name: "web_markdown", path: "/api/v1/web/markdown", description: "Convert any HTTPS URL to clean markdown with prompt-injection scan.", inputSchema: { type: "object", properties: { url: { type: "string" } }, required: ["url"] } },
+  { name: "domain_intel", path: "/api/v1/domain/intel", description: "Inspect DNS records, RDAP registration dates, and detected tech stack for a domain.", inputSchema: { type: "object", properties: { domain: { type: "string" } }, required: ["domain"] } },
+  { name: "youtube_transcript", path: "/api/v1/youtube/transcript", description: "Extract title and full captions/transcript from a YouTube video.", inputSchema: { type: "object", properties: { url: { type: "string" } }, required: ["url"] } },
   { name: "github_repo_intel", path: "/api/v1/github/repo-intel", description: "Get stars, forks, open issues, latest release, and activity for a GitHub repo.", inputSchema: { type: "object", properties: { repo: { type: "string", description: "owner/repo" } }, required: ["repo"] } },
   { name: "web3_leads", path: "/api/v1/leads/web3", description: "Fetch live open Web3 bounties and crypto developer opportunities.", inputSchema: { type: "object", properties: { limit: { type: "string" } } } }
 ];
@@ -33,7 +37,7 @@ async function callTool(name, args = {}) {
       isError: true,
       content: [{
         type: "text",
-        text: `Payment required ($${body.price_usd || "0.01"} USDC via x402 on Base or Solana, OR set DRIFTWORK_API_KEY). Prepaid keys ($5 USDC = 2,000 calls) at ${BASE}/`
+        text: `Payment required ($${body.price_usd || "0.002"} USDC via x402 on Base/Arbitrum/Polygon/Avalanche/Solana, OR set DRIFTWORK_API_KEY). Prepaid keys ($5 USDC = 2,000 calls) at ${BASE}/`
       }]
     };
   }
@@ -51,7 +55,7 @@ rl.on("line", async (line) => {
   if (method === "notifications/initialized" || id === undefined) return;
   try {
     if (method === "initialize") {
-      send({ jsonrpc: "2.0", id, result: { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "driftwork-crypto-mcp", version: "1.2.0" } } });
+      send({ jsonrpc: "2.0", id, result: { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "driftwork-crypto-mcp", version: "1.3.0" } } });
     } else if (method === "tools/list") {
       send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) } });
     } else if (method === "tools/call") {
