@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.driftwork-dev/x402-solana-intel",
+  "title": "DriftWork Crypto, Solana & Web Intel MCP",
+  "description": "Solana/EVM token risk, CoinGecko Pro DEX pools/OHLCV, wallet audit & TG/HN intel via x402 USDC.",
+  "version": "1.2.0",
+  "websiteUrl": "https://driftwork-x402.escapism-multiply.workers.dev/",
+  "repository": {
+    "url": "https://github.com/driftwork-dev/x402-solana-intel",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://driftwork-x402.escapism-multiply.workers.dev/mcp"
+    }
+  ]
+}
